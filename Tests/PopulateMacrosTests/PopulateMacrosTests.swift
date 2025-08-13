@@ -9,19 +9,29 @@ import XCTest
 import PopulateMacrosMacros
 
 let testMacros: [String: Macro.Type] = [
-    "stringify": StringifyMacro.self,
+    "Prefilled": PrefilledMacro.self,
 ]
 #endif
 
 final class PopulateMacrosTests: XCTestCase {
-    func testMacro() throws {
+    func testPrefilledMacro() throws {
         #if canImport(PopulateMacrosMacros)
         assertMacroExpansion(
             """
-            #stringify(a + b)
+            @Prefilled
+            struct Sample { let name: String; let count: Int? }
             """,
             expandedSource: """
-            (a + b, "a + b")
+            struct Sample { let name: String; let count: Int? 
+
+                public static func mock() -> Self {
+                    .init(name: "sample", count: nil)
+                }
+
+                public static func prefilled() -> Self {
+                    .init(name: "sample", count: nil)
+                }
+            }
             """,
             macros: testMacros
         )
@@ -30,15 +40,121 @@ final class PopulateMacrosTests: XCTestCase {
         #endif
     }
 
-    func testMacroWithStringLiteral() throws {
+    func testPrefilledMacroFillOptionals() throws {
         #if canImport(PopulateMacrosMacros)
         assertMacroExpansion(
-            #"""
-            #stringify("Hello, \(name)")
-            """#,
-            expandedSource: #"""
-            ("Hello, \(name)", #""Hello, \(name)""#)
-            """#,
+            """
+            @Prefilled(fillOptionals: true)
+            struct Sample2 { let name: String?; let active: Bool? }
+            """,
+            expandedSource: """
+            struct Sample2 { let name: String?; let active: Bool? 
+
+                public static func mock() -> Self {
+                    .init(name: "sample", active: false)
+                }
+
+                public static func prefilled() -> Self {
+                    .init(name: "sample", active: false)
+                }
+            }
+            """,
+            macros: testMacros
+        )
+        #else
+        throw XCTSkip("macros are only supported when running tests for the host platform")
+        #endif
+    }
+
+    func testPrefilledMacroWithNestedOptionalStruct() throws {
+        #if canImport(PopulateMacrosMacros)
+        assertMacroExpansion(
+            """
+            struct Inner { let value: Int = 0; let label: String? = nil }
+            @Prefilled
+            struct Container { let inner: Inner? }
+            """,
+            expandedSource: """
+            struct Inner { let value: Int = 0; let label: String? = nil 
+            }
+            struct Container { let inner: Inner? 
+
+                public static func mock() -> Self {
+                    .init(inner: nil)
+                }
+
+                public static func prefilled() -> Self {
+                    .init(inner: nil)
+                }
+            }
+            """,
+            macros: testMacros
+        )
+        #else
+        throw XCTSkip("macros are only supported when running tests for the host platform")
+        #endif
+    }
+
+    func testPrefilledMacroWithNestedOptionalStructFilled() throws {
+        #if canImport(PopulateMacrosMacros)
+        assertMacroExpansion(
+            """
+            struct Inner { let value: Int = 0; let label: String? = nil }
+            @Prefilled(fillOptionals: true)
+            struct Container2 { let inner: Inner? }
+            """,
+            expandedSource: """
+            struct Inner { let value: Int = 0; let label: String? = nil 
+            }
+            struct Container2 { let inner: Inner? 
+
+                public static func mock() -> Self {
+                    .init(inner: nil)
+                }
+
+                public static func prefilled() -> Self {
+                    .init(inner: nil)
+                }
+            }
+            """,
+            macros: testMacros
+        )
+        #else
+        throw XCTSkip("macros are only supported when running tests for the host platform")
+        #endif
+    }
+
+    func testArrayPopulation() throws {
+        #if canImport(PopulateMacrosMacros)
+        assertMacroExpansion(
+            """
+            @Prefilled
+            struct Numbers { let values: [Int] }
+            @Prefilled(fillOptionals: true)
+            struct MaybeStrings { let texts: [String]? }
+            """,
+            expandedSource: """
+            struct Numbers { let values: [Int] 
+
+                public static func mock() -> Self {
+                    .init(values: [0, 0, 0])
+                }
+
+                public static func prefilled() -> Self {
+                    .init(values: [0, 0, 0])
+                }
+            }
+            struct MaybeStrings { let texts: [String]? 
+
+                public static func mock() -> Self {
+                    .init(texts: ["sample", "sample", "sample"])
+                }
+
+                public static func prefilled() -> Self {
+                    .init(texts: ["sample", "sample", "sample"])
+                }
+            }
+            """,
             macros: testMacros
         )
         #else
